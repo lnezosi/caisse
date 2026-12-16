@@ -1910,6 +1910,66 @@ input[type="checkbox"].switch:checked::before {
   box-shadow: var(--shadow-md);
 }
 
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-height: 52px;
+  margin-left: -6px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.drag-handle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  background: var(--surface-2);
+  color: var(--project-accent);
+}
+
+.catalog-card.drag-placeholder {
+  opacity: 0.28;
+  border: 2px dashed var(--project-accent);
+  box-shadow: none;
+}
+
+.catalog-card.drag-ghost {
+  box-shadow: var(--shadow-lg), 0 0 0 2px var(--project-accent);
+  opacity: 0.96;
+  transition: none !important;
+  will-change: transform;
+}
+
+body.is-dragging-article {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+
+.custom-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.custom-preset-chips .pill {
+  min-height: 40px;
+  padding: 0 13px;
+  font-size: 0.88rem;
+}
+
 .catalog-card-thumb {
   width: 64px;
   height: 64px;

@@ -1094,6 +1094,7 @@
   // --- Shared Tactile Numpad HTML Builder ---
 
   function buildNumpadHtml() {
+    var decLabel = getLang() === 'fr' ? ',' : '.';
     var keys = [
       { key: '7', label: '7' },
       { key: '8', label: '8' },
@@ -1104,7 +1105,7 @@
       { key: '1', label: '1' },
       { key: '2', label: '2' },
       { key: '3', label: '3' },
-      { key: '.', label: '.' },
+      { key: '.', label: decLabel },
       { key: '0', label: '0' },
       { key: 'backspace', label: '⌫' },
       { key: 'C', label: esc(tr('pay.clear', 'Clear', 'Effacer')), span: 2 },
@@ -1191,44 +1192,108 @@
     });
   }
 
-  // --- Custom Amount Modal ---
+  // --- Custom Amount / Donation Modal ---
 
   function openCustomAmountModal() {
     var app = getApp();
     var currency = getActiveCurrency();
+    var isFr = getLang() === 'fr';
     var rawAmount = '';
+
+    var labelPresets = isFr
+      ? [
+          { emoji: '❤️', label: 'Don' },
+          { emoji: '🏫', label: 'Soutien école' },
+          { emoji: '🎁', label: 'Article divers' },
+          { emoji: '🎟️', label: 'Tombola' }
+        ]
+      : [
+          { emoji: '❤️', label: 'Donation' },
+          { emoji: '🏫', label: 'School support' },
+          { emoji: '🎁', label: 'Misc item' },
+          { emoji: '🎟️', label: 'Raffle' }
+        ];
+
+    var amountPresets = [100, 200, 500, 1000, 2000, 5000];
+
+    var presetLabelsHtml = labelPresets.map(function (p) {
+      return '<button type="button" class="pill" data-custom-label="' + esc(p.label) + '">' +
+        '<span>' + esc(p.emoji) + '</span><span>' + esc(p.label) + '</span>' +
+      '</button>';
+    }).join('');
+
+    var presetAmountsHtml = amountPresets.map(function (cents) {
+      return '<button type="button" class="quick-cash-btn" data-custom-amount="' + cents + '">' +
+        esc(fmtMoney(cents, currency)) +
+      '</button>';
+    }).join('');
+
+    var addBaseLabel = tr('register.addToCart', 'Add to Order', 'Ajouter au panier');
 
     var html =
       '<div class="modal-header">' +
-        '<h2 class="modal-title">' + icon('plus', 20) + ' ' + esc(tr('register.addCustom', 'Add Custom Amount', 'Ajouter un montant libre')) + '</h2>' +
+        '<h2 class="modal-title">' + icon('sparkles', 20) + ' ' + esc(tr('register.addCustom', 'Add Custom Amount', 'Ajouter un montant libre / Don')) + '</h2>' +
         '<button type="button" class="modal-close" data-modal-close aria-label="' + esc(tr('common.close', 'Close', 'Fermer')) + '">' + icon('close', 18) + '</button>' +
       '</div>' +
-      '<div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">' +
-        '<div class="form-group" style="margin-bottom:0;">' +
-          '<input id="custom-item-label" type="text" class="form-input" maxlength="60" placeholder="' + esc(tr('register.customLabelPlaceholder', 'Optional label (e.g. Donation)', 'Libellé optionnel (ex. Don)')) + '" />' +
+      '<div class="modal-body">' +
+        '<div class="pay-layout">' +
+          '<div style="display:flex;flex-direction:column;gap:14px;">' +
+            '<div class="pay-received-box" style="text-align:center;">' +
+              '<span class="pay-label">' + esc(tr('register.enterAmount', 'Enter amount', 'Montant sélectionné')) + '</span>' +
+              '<span id="custom-amount-display" class="num">' + esc(fmtMoney(0, currency)) + '</span>' +
+            '</div>' +
+            '<div>' +
+              '<div class="form-label" style="margin-bottom:8px;">' + esc(isFr ? 'Montants rapides' : 'Quick amounts') + '</div>' +
+              '<div class="quick-cash-grid">' + presetAmountsHtml + '</div>' +
+            '</div>' +
+            '<div class="form-group" style="margin-bottom:0;">' +
+              '<div class="form-label" style="margin-bottom:8px;">' + esc(isFr ? 'Motif rapide (optionnel)' : 'Quick label (optional)') + '</div>' +
+              '<div class="custom-preset-chips" id="custom-label-chips">' + presetLabelsHtml + '</div>' +
+              '<input id="custom-item-label" type="text" class="form-input" style="margin-top:8px;" maxlength="60" placeholder="' + esc(tr('register.customLabelPlaceholder', 'Or type another label…', 'Ou saisir un autre libellé…')) + '" autocomplete="off" />' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:10px;justify-content:center;">' +
+            '<div class="form-label" style="margin-bottom:0;">' + esc(isFr ? 'Ou taper un montant exact' : 'Or enter exact amount') + '</div>' +
+            buildNumpadHtml() +
+          '</div>' +
         '</div>' +
-        '<div class="pay-received-box" style="text-align:center;">' +
-          '<span class="pay-label">' + esc(tr('register.enterAmount', 'Enter amount', 'Saisir le montant')) + '</span>' +
-          '<span id="custom-amount-display" class="num">' + esc(fmtMoney(0, currency)) + '</span>' +
-        '</div>' +
-        buildNumpadHtml() +
       '</div>' +
       '<div class="modal-footer">' +
         '<button type="button" class="btn btn-secondary btn-lg" data-modal-close>' + esc(tr('common.cancel', 'Cancel', 'Annuler')) + '</button>' +
         '<button type="button" class="btn btn-primary btn-lg" id="btn-add-custom-item" disabled>' +
-          icon('plus', 18) + ' ' + esc(tr('register.addToCart', 'Add to Order', 'Ajouter au panier')) +
+          icon('plus', 18) + ' <span id="btn-add-custom-label">' + esc(addBaseLabel) + '</span>' +
         '</button>' +
       '</div>';
 
-    openModalMounted(html, 'sm', function (modalEl) {
+    openModalMounted(html, 'lg', function (modalEl) {
       var labelInput = modalEl.querySelector('#custom-item-label');
+      var labelChips = modalEl.querySelector('#custom-label-chips');
       var displayEl = modalEl.querySelector('#custom-amount-display');
       var addBtn = modalEl.querySelector('#btn-add-custom-item');
+      var addBtnLabel = modalEl.querySelector('#btn-add-custom-label');
+
+      function syncLabelChips() {
+        var val = (labelInput && labelInput.value || '').trim().toLowerCase();
+        if (!labelChips) return;
+        labelChips.querySelectorAll('[data-custom-label]').forEach(function (chip) {
+          var target = (chip.getAttribute('data-custom-label') || '').toLowerCase();
+          chip.classList.toggle('active', Boolean(val) && val === target);
+        });
+      }
 
       function updateDisplay() {
         var cents = parseNumpadToCents(rawAmount);
         displayEl.innerHTML = formatRawAmountPreview(rawAmount, currency);
         addBtn.disabled = cents <= 0;
+        if (addBtnLabel) {
+          addBtnLabel.textContent = cents > 0
+            ? addBaseLabel + ' · ' + fmtMoney(cents, currency)
+            : addBaseLabel;
+        }
+        modalEl.querySelectorAll('[data-custom-amount]').forEach(function (btn) {
+          var presetVal = parseInt(btn.getAttribute('data-custom-amount'), 10);
+          btn.classList.toggle('exact-btn', presetVal === cents);
+        });
       }
 
       function submitCustom() {
@@ -1240,7 +1305,29 @@
         addCustomItemToCart(label, cents);
       }
 
+      if (labelInput) {
+        labelInput.addEventListener('input', syncLabelChips);
+      }
+
       modalEl.addEventListener('click', function (e) {
+        var presetAmtBtn = e.target.closest('[data-custom-amount]');
+        if (presetAmtBtn) {
+          var presetCents = parseInt(presetAmtBtn.getAttribute('data-custom-amount'), 10) || 0;
+          rawAmount = centsToNumpadRaw(presetCents);
+          playSound('tap');
+          updateDisplay();
+          return;
+        }
+        var presetLabelBtn = e.target.closest('[data-custom-label]');
+        if (presetLabelBtn) {
+          var lbl = presetLabelBtn.getAttribute('data-custom-label') || '';
+          if (labelInput) {
+            labelInput.value = (labelInput.value.trim() === lbl) ? '' : lbl;
+          }
+          playSound('tap');
+          syncLabelChips();
+          return;
+        }
         var numBtn = e.target.closest('[data-numpad]');
         if (numBtn) {
           rawAmount = applyNumpadKey(rawAmount, numBtn.getAttribute('data-numpad'));

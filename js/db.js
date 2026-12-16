@@ -501,10 +501,11 @@
 
   function saveProject(project) {
     var now = Date.now();
-    var isNew = !project.id;
+    var src = project || {};
+    var isNew = !src.id;
     var record = Object.assign(
       {
-        id: isNew ? uid('proj') : project.id,
+        id: isNew ? uid('proj') : src.id,
         name: 'Untitled Project',
         emoji: '🛍️',
         color: '#1b4332',
@@ -513,8 +514,10 @@
         createdAt: now,
         updatedAt: now
       },
-      project
+      src
     );
+    if (!record.id) record.id = uid('proj');
+    if (!record.name || !String(record.name).trim()) record.name = 'Untitled Project';
     record.startingFloatCents = Math.max(0, Math.round(Number(record.startingFloatCents) || 0));
     record.updatedAt = now;
     if (!record.createdAt) record.createdAt = now;
@@ -643,6 +646,7 @@
         article
       );
 
+      record.id = record.id || uid('art');
       record.priceCents = Math.max(0, Math.round(Number(record.priceCents) || 0));
       record.stockEnabled = stockEnabled;
       record.stockQty = stockEnabled ? Math.max(0, Math.round(Number(article.stockQty) || 0)) : null;

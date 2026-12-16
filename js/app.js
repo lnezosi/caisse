@@ -769,29 +769,42 @@
             return;
           }
 
-          var saved = await deps.db.saveProject({
-            id: existing ? existing.id : undefined,
-            name: name,
-            emoji: selectedEmoji,
-            color: selectedColor,
-            currency: currencySelect.value || 'EUR',
-            startingFloatCents: floatCents,
-            createdAt: existing ? existing.createdAt : undefined
-          });
+          try {
+            var payload = {
+              name: name,
+              emoji: selectedEmoji,
+              color: selectedColor,
+              currency: currencySelect.value || 'EUR',
+              startingFloatCents: floatCents
+            };
+            if (existing && existing.id) {
+              payload.id = existing.id;
+              if (existing.createdAt) payload.createdAt = existing.createdAt;
+            }
 
-          if (!existing && saved && saved.id) {
-            await deps.db.saveSettings({ activeProjectId: saved.id });
+            var saved = await deps.db.saveProject(payload);
+
+            if (!existing && saved && saved.id) {
+              await deps.db.saveSettings({ activeProjectId: saved.id });
+            }
+
+            if (deps.audio) deps.audio.playSuccess();
+            closeModal();
+            await refreshData();
+            toast(
+              existing
+                ? tr('projects.saved', 'Project updated', 'Projet mis à jour')
+                : tr('projects.created', 'Project created', 'Projet créé'),
+              'success'
+            );
+          } catch (err) {
+            if (deps.audio) deps.audio.playError();
+            toast(
+              tr('projects.saveError', 'Could not save project. Please try again.', 'Impossible d’enregistrer le projet. Veuillez réessayer.'),
+              'error'
+            );
+            if (typeof console !== 'undefined' && console.error) console.error('saveProject failed:', err);
           }
-
-          if (deps.audio) deps.audio.playSuccess();
-          closeModal();
-          await refreshData();
-          toast(
-            existing
-              ? tr('projects.saved', 'Project updated', 'Projet mis à jour')
-              : tr('projects.created', 'Project created', 'Projet créé'),
-            'success'
-          );
         });
 
         if (!existing) {

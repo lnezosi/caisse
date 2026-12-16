@@ -1,5 +1,5 @@
 /* Caisse POS — Offline-First Service Worker */
-const CACHE_NAME = 'caisse-pos-v1';
+const CACHE_NAME = 'caisse-pos-v2';
 
 const CORE_ASSETS = [
   './',
@@ -70,24 +70,23 @@ self.addEventListener('fetch', function (event) {
   }
 
   event.respondWith(
-    caches.match(request).then(function (cachedResponse) {
-      if (cachedResponse) {
-        return cachedResponse;
+    fetch(request).then(function (networkResponse) {
+      if (
+        networkResponse &&
+        networkResponse.status === 200 &&
+        (networkResponse.type === 'basic' || networkResponse.type === 'default')
+      ) {
+        var responseToCache = networkResponse.clone();
+        caches.open(CACHE_NAME).then(function (cache) {
+          cache.put(request, responseToCache).catch(function () {});
+        });
       }
-
-      return fetch(request).then(function (networkResponse) {
-        if (
-          networkResponse &&
-          networkResponse.status === 200 &&
-          (networkResponse.type === 'basic' || networkResponse.type === 'default')
-        ) {
-          var responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(request, responseToCache).catch(function () {});
-          });
+      return networkResponse;
+    }).catch(function () {
+      return caches.match(request).then(function (cachedResponse) {
+        if (cachedResponse) {
+          return cachedResponse;
         }
-        return networkResponse;
-      }).catch(function () {
         if (request.mode === 'navigate') {
           return caches.match('./index.html');
         }

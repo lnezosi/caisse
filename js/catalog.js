@@ -149,8 +149,19 @@
           '<span style="display:none;">' + esc(emoji) + '</span>'
         : '<span>' + esc(emoji) + '</span>';
 
+      var canDrag = !locked && !q && filtered.length > 1;
+      var gripSvg =
+        '<svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor" aria-hidden="true">' +
+          '<circle cx="5" cy="4" r="1.5"/><circle cx="11" cy="4" r="1.5"/>' +
+          '<circle cx="5" cy="9" r="1.5"/><circle cx="11" cy="9" r="1.5"/>' +
+          '<circle cx="5" cy="14" r="1.5"/><circle cx="11" cy="14" r="1.5"/>' +
+        '</svg>';
+
       return (
-        '<div class="catalog-card" data-article-id="' + esc(article.id) + '" style="--tile-color:' + esc(color) + ';">' +
+        '<div class="catalog-card' + (canDrag ? ' is-draggable' : '') + '" data-article-id="' + esc(article.id) + '" style="--tile-color:' + esc(color) + ';">' +
+          (canDrag
+            ? '<button type="button" class="drag-handle" data-drag-handle title="' + esc(tr('articles.dragHint', 'Drag to reorder', 'Glisser pour réorganiser')) + '" aria-label="' + esc(tr('articles.dragHint', 'Drag to reorder', 'Glisser pour réorganiser')) + '">' + gripSvg + '</button>'
+            : '') +
           '<div class="catalog-card-thumb">' + thumbHtml + '</div>' +
           '<div class="catalog-card-info">' +
             '<div style="font-weight:800;font-size:0.98rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(article.name) + '</div>' +
@@ -216,6 +227,10 @@
         '</div>'
       : '';
 
+    var dragHintText = (!locked && articles.length > 1)
+      ? ' · ' + tr('articles.dragSubtitle', 'Drag ⠿ to reorder', 'Glissez ⠿ pour trier')
+      : '';
+
     container.innerHTML =
       '<div class="view-page">' +
         '<div class="page-container">' +
@@ -223,7 +238,7 @@
           '<div class="page-header">' +
             '<div>' +
               '<h1 class="page-title">' + esc(tr('articles.title', 'Articles', 'Articles')) + '</h1>' +
-              '<p class="page-subtitle">' + esc(countLabel) + (projectName ? ' · ' + esc(projectName) : '') + '</p>' +
+              '<p class="page-subtitle">' + esc(countLabel) + (projectName ? ' · ' + esc(projectName) : '') + esc(dragHintText) + '</p>' +
             '</div>' +
             '<div class="page-actions">' +
               '<div class="search-box">' +
@@ -322,7 +337,202 @@
           moveArticle(id, 1);
         }
       });
+
+      bindDragAndDrop(host, container);
     }
+  }
+
+  function bindDragAndDrop(host, container) {
+    var deps = getDeps();
+    var activeDrag = null;
+
+    function getOrderFromGrid(grid) {
+      var ids = [];
+      if (!grid) return ids;
+      var cards = grid.querySelectorAll('.catalog-card[data-article-id]');
+      for (var i = 0; i < cards.length; i++) {
+        ids.push(cards[i].getAttribute('data-article-id'));
+      }
+      return ids;
+    }
+
+    function stopAutoScroll() {
+      if (activeDrag && activeDrag.scrollTimer) {
+        clearInterval(activeDrag.scrollTimer);
+        activeDrag.scrollTimer = null;
+      }
+    }
+
+    function cleanupDrag() {
+      if (!activeDrag) return;
+      stopAutoScroll();
+      if (activeDrag.ghost && activeDrag.ghost.parentNode) {
+        activeDrag.ghost.parentNode.removeChild(activeDrag.ghost);
+      }
+      if (activeDrag.card) {
+        activeDrag.card.classList.remove('drag-placeholder');
+      }
+      document.body.classList.remove('is-dragging-article');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+      activeDrag = null;
+    }
+
+    function updateDropTarget(clientX, clientY) {
+      if (!activeDrag || !activeDrag.grid) return;
+      var grid = activeDrag.grid;
+      var draggedCard = activeDrag.card;
+      var cards = Array.prototype.slice.call(grid.querySelectorAll('.catalog-card[data-article-id]'));
+
+      var targetCard = null;
+      for (var i = 0; i < cards.length; i++) {
+        var c = cards[i];
+        if (c === draggedCard) continue;
+        var r = c.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          targetCard = c;
+          break;
+        }
+      }
+
+      if (!targetCard) return;
+
+      var draggedIdx = cards.indexOf(draggedCard);
+      var targetIdx = cards.indexOf(targetCard);
+      if (draggedIdx === -1 || targetIdx === -1 || draggedIdx === targetIdx) return;
+
+      if (draggedIdx < targetIdx) {
+        grid.insertBefore(draggedCard, targetCard.nextSibling);
+      } else {
+        grid.insertBefore(draggedCard, targetCard);
+      }
+      if (deps.audio) deps.audio.playTap();
+    }
+
+    function onPointerMove(e) {
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      e.preventDefault();
+
+      var dx = e.clientX - activeDrag.startX;
+      var dy = e.clientY - activeDrag.startY;
+      activeDrag.lastClientX = e.clientX;
+      activeDrag.lastClientY = e.clientY;
+      activeDrag.ghost.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(1.03)';
+
+      updateDropTarget(e.clientX, e.clientY);
+
+      // Gentle auto-scroll near top/bottom of .view-page
+      var scrollEl = activeDrag.scrollEl;
+      if (scrollEl) {
+        var sr = scrollEl.getBoundingClientRect();
+        var edge = 76;
+        var speed = 0;
+        if (e.clientY < sr.top + edge) {
+          speed = -10;
+        } else if (e.clientY > sr.bottom - edge) {
+          speed = 10;
+        }
+        if (speed !== 0) {
+          activeDrag.scrollSpeed = speed;
+          if (!activeDrag.scrollTimer) {
+            activeDrag.scrollTimer = setInterval(function () {
+              if (!activeDrag) return;
+              activeDrag.scrollEl.scrollTop += activeDrag.scrollSpeed;
+              updateDropTarget(activeDrag.lastClientX, activeDrag.lastClientY);
+            }, 16);
+          }
+        } else {
+          stopAutoScroll();
+        }
+      }
+    }
+
+    async function onPointerEnd(e) {
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      var grid = activeDrag.grid;
+      var initialOrder = activeDrag.initialOrder;
+      var finalOrder = getOrderFromGrid(grid);
+      cleanupDrag();
+
+      var changed = initialOrder.length === finalOrder.length &&
+        initialOrder.some(function (id, idx) { return id !== finalOrder[idx]; });
+
+      if (!changed) return;
+
+      var app = deps.app;
+      var project = app && app.state && app.state.activeProject;
+      if (!project || !deps.db) return;
+
+      try {
+        await deps.db.reorderArticles(project.id, finalOrder);
+        if (deps.audio) deps.audio.playSuccess();
+        if (app && app.refreshData) await app.refreshData();
+      } catch (err) {
+        if (deps.audio) deps.audio.playError();
+        if (app && app.refreshData) await app.refreshData();
+      }
+    }
+
+    host.addEventListener('pointerdown', function (e) {
+      if (e.button && e.button !== 0) return;
+      var handle = e.target.closest('[data-drag-handle]');
+      if (!handle) return;
+
+      var app = deps.app;
+      var state = (app && app.state) || {};
+      if ((state.settings && state.settings.volunteerLocked) || (searchQuery && searchQuery.trim())) {
+        return;
+      }
+
+      var card = handle.closest('.catalog-card[data-article-id]');
+      var grid = card && card.closest('.catalog-grid');
+      if (!card || !grid) return;
+
+      e.preventDefault();
+
+      var rect = card.getBoundingClientRect();
+      var ghost = card.cloneNode(true);
+      ghost.classList.add('drag-ghost');
+      ghost.style.position = 'fixed';
+      ghost.style.left = rect.left + 'px';
+      ghost.style.top = rect.top + 'px';
+      ghost.style.width = rect.width + 'px';
+      ghost.style.height = rect.height + 'px';
+      ghost.style.margin = '0';
+      ghost.style.pointerEvents = 'none';
+      ghost.style.zIndex = '2500';
+      document.body.appendChild(ghost);
+
+      card.classList.add('drag-placeholder');
+      document.body.classList.add('is-dragging-article');
+
+      try {
+        handle.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // Ignore pointer capture errors
+      }
+
+      activeDrag = {
+        pointerId: e.pointerId,
+        card: card,
+        grid: grid,
+        ghost: ghost,
+        scrollEl: container.querySelector('.view-page'),
+        startX: e.clientX,
+        startY: e.clientY,
+        lastClientX: e.clientX,
+        lastClientY: e.clientY,
+        initialOrder: getOrderFromGrid(grid),
+        scrollTimer: null,
+        scrollSpeed: 0
+      };
+
+      if (deps.audio) deps.audio.playTap();
+      window.addEventListener('pointermove', onPointerMove, { passive: false });
+      window.addEventListener('pointerup', onPointerEnd);
+      window.addEventListener('pointercancel', onPointerEnd);
+    });
   }
 
   async function moveArticle(articleId, delta) {
