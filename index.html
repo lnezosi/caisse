@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b4332">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Caisse POS</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-project-switcher" class="project-pill" type="button" aria-label="Switch Checkout">
+          <span id="project-pill-emoji" class="project-pill-emoji">🎄</span>
+          <span id="project-pill-name" class="project-pill-name">Loading...</span>
+          <span id="project-pill-chevron" class="project-pill-chevron"></span>
+        </button>
+      </div>
+      <nav class="topbar-nav" role="tablist">
+        <button id="tab-register" class="nav-tab active" data-view="register" role="tab" type="button"></button>
+        <button id="tab-articles" class="nav-tab" data-view="articles" role="tab" type="button"></button>
+        <button id="tab-reports" class="nav-tab" data-view="reports" role="tab" type="button"></button>
+      </nav>
+      <div class="topbar-right">
+        <button id="btn-volunteer-lock" class="icon-btn" type="button"></button>
+        <button id="btn-sound-toggle" class="icon-btn" type="button"></button>
+        <button id="btn-lang-toggle" class="icon-btn lang-btn" type="button">EN</button>
+        <button id="btn-settings" class="icon-btn" type="button"></button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <section id="view-register" class="view active" aria-label="Checkout"></section>
+      <section id="view-articles" class="view" aria-label="Articles"></section>
+      <section id="view-reports" class="view" aria-label="Reports"></section>
+    </main>
+  </div>
+  <div id="modal-root" class="modal-root" aria-hidden="true"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <div id="print-area" class="print-only"></div>
+
+  <script src="./js/i18n.js"></script>
+  <script src="./js/icons.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/register.js"></script>
+  <script src="./js/catalog.js"></script>
+  <script src="./js/reports.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
