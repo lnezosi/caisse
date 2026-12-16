@@ -935,9 +935,14 @@
         '</div>' +
 
         '<div class="settings-section">' +
-          '<div class="settings-section-title">' + esc(tr('settings.installApp', 'Install App on Device', 'Installer l’application')) + '</div>' +
+          '<div class="settings-section-title">' + esc(tr('settings.installApp', 'Install & Updates', 'Installation & Mises à jour')) + ' <span class="badge" style="margin-left:6px;">v4</span></div>' +
           installHtml +
-          '<p class="form-hint" style="margin-top:10px;font-weight:600;">' + esc(tr('settings.aboutOffline', '100% offline-first. All data stays privately on this device.', '100 % hors ligne. Toutes vos données restent en privé sur cet appareil.')) + '</p>' +
+          '<div style="margin-top:10px;">' +
+            '<button type="button" class="btn btn-secondary btn-block" id="btn-check-updates">' +
+              iconSvg('undo', 17) + ' <span>' + esc(tr('settings.checkUpdates', 'Check for updates & reload', 'Vérifier les mises à jour et recharger')) + '</span>' +
+            '</button>' +
+          '</div>' +
+          '<p class="form-hint" style="margin-top:10px;font-weight:600;">' + esc(tr('settings.aboutOffline', '100% offline-first. All data stays privately on this device (updates never erase your data).', '100 % hors ligne. Toutes vos données restent sur cet appareil (les mises à jour ne suppriment rien).')) + '</p>' +
         '</div>' +
       '</div>' +
       '<div class="modal-footer">' +
@@ -947,6 +952,29 @@
     openModal(html, {
       size: 'md',
       onOpen: function (modalEl) {
+        var updateBtn = modalEl.querySelector('#btn-check-updates');
+        if (updateBtn) {
+          updateBtn.addEventListener('click', async function () {
+            if (deps.audio) deps.audio.playTap();
+            updateBtn.disabled = true;
+            try {
+              if ('serviceWorker' in navigator) {
+                var regs = await navigator.serviceWorker.getRegistrations();
+                for (var r = 0; r < regs.length; r++) {
+                  await regs[r].update().catch(function () {});
+                }
+              }
+              if (typeof caches !== 'undefined' && caches.keys) {
+                var keys = await caches.keys();
+                await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              }
+            } catch (err) {
+              // Proceed to reload anyway
+            }
+            window.location.reload();
+          });
+        }
+
         var editProjBtn = modalEl.querySelector('#btn-settings-edit-proj');
         if (editProjBtn && project) {
           editProjBtn.addEventListener('click', function () {
@@ -1238,9 +1266,25 @@
       (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
       'serviceWorker' in navigator
     ) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {
-        // Ignore service worker registration errors
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController && !reloaded) {
+          reloaded = true;
+          window.location.reload();
+        }
       });
+
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then(function (reg) {
+          if (reg && typeof reg.update === 'function') {
+            reg.update().catch(function () {});
+          }
+        })
+        .catch(function () {
+          // Ignore service worker registration errors
+        });
     }
   }
 
