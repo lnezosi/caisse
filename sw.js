@@ -1,5 +1,5 @@
 /* Caisse POS — Offline-First Service Worker */
-const CACHE_NAME = 'caisse-pos-v2';
+const CACHE_NAME = 'caisse-pos-v3';
 
 const CORE_ASSETS = [
   './',

@@ -12,6 +12,10 @@
   var activeModalKeyHandler = null;
 
   function getI18n() { return window.Caisse.i18n || {}; }
+  function getLang() {
+    var i18n = getI18n();
+    return typeof i18n.getLang === 'function' ? i18n.getLang() : 'en';
+  }
   function getIcons() { return window.Caisse.icons || {}; }
   function getAudio() { return window.Caisse.audio || {}; }
   function getMedia() { return window.Caisse.media || {}; }
